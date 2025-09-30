@@ -1,4 +1,4 @@
-import Preloader from "@/components/elements/Preloader"
+import Preloader from "../components/elements/Preloader"
 import AOS from 'aos'
 import 'aos/dist/aos.css'
 import { useEffect, useState } from "react"
@@ -17,6 +17,15 @@ import "/public/assets/css/odometer.css"
 import "/public/assets/css/select2.min.css"
 import "/public/assets/css/spacing.css" 
 import "/public/assets/css/tg-cursor.css"
+import 'primereact/resources/themes/saga-blue/theme.css'; // theme (choose one)
+import 'primereact/resources/primereact.min.css';         // core css
+import 'primeicons/primeicons.css';                       // icons
+import 'primeflex/primeflex.css'; 
+import axios from 'axios'; 
+import TopBar from "@/components/TopBar"
+
+axios.defaults.withCredentials = true;
+
 function MyApp({ Component, pageProps }) {
 
     const [loading, setLoading] = useState(true)
@@ -34,6 +43,7 @@ function MyApp({ Component, pageProps }) {
     return (<>
         {!loading ? (
             <Provider store={store}>
+                <TopBar />
                 <Component {...pageProps} />
             </Provider>
         ) : (

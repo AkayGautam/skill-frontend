@@ -9,28 +9,16 @@ import Cta1 from "@/components/sections/Cta1"
 import Instructor1 from "@/components/sections/Instructor1"
 import Newsletter1 from "@/components/sections/Newsletter1"
 import Testimonial1 from "@/components/sections/Testimonial1"
-import Banner2 from "@/components/sections/Banner2"
-import { useEffect, useState } from "react";
-
-
 
 export default function Home1() {
-
-  const [courses, setCourses] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-useEffect(() => {
-  fetch("http://localhost:5000/api/courses")
-    .then((res) => res.json())
-    .then((data) => setCourses(data))
-    .catch((err) => console.error("Error fetching courses:", err));
-}, []);
 
 
     return (
         <>
-            <Layout  headerStyle={1} footerStyle={1}>
 
+
+            <Layout  headerStyle={1} footerStyle={1}>
+          
               
                 <Banner1 />
                 <Brand1 />
