@@ -1,23 +1,14 @@
 // /pages/student/component/dummyApi.js
 export const USE_DUMMY_API = false;
-
-/**
- * In-memory demo data. This file intentionally mutates dummyResponses.purchases
- * when a purchase endpoint is called, so the UI immediately observes "completed" purchases.
- */
-
+ 
 const dummyResponses = {
   me: { id: 1, name: "Demo Student", email: "student@example.com" },
-
-  // purchases: start with one completed purchase for demo (you can remove)
+ 
   purchases: {
-    purchases: [
-      // example pre-existing purchase (course-level)
-      // { id: 1, user_id: 1, course_id: "course-demo-1-1", video_id: null, status: "completed", purchased_at: "2025-01-01T00:00:00Z" },
+    purchases: [ 
     ],
   },
-
-  // courses with sections/lessons (lessons' id is used as video_id in this dummy)
+ 
   courses: {
     courses: [
       {
@@ -53,8 +44,7 @@ const findLessonByVideoId = (videoId) => {
   for (const course of courses) {
     for (const sec of course.sections || []) {
       for (const lesson of sec.lessons || []) {
-        if (String(lesson.id) === String(videoId)) {
-          // attach course id so purchase creation can reference it
+        if (String(lesson.id) === String(videoId)) { 
           return { lesson, courseId: course.id, course };
         }
       }
@@ -64,41 +54,32 @@ const findLessonByVideoId = (videoId) => {
 };
 
 const hasCompletedPurchaseFor = ({ userId = 1, videoId = null, courseId = null } = {}) => {
-  const purchases = dummyResponses.purchases?.purchases || [];
-  // check exact video purchase
+  const purchases = dummyResponses.purchases?.purchases || []; 
   if (videoId) {
     if (purchases.some((p) => String(p.video_id) === String(videoId) && String(p.status) === "completed")) return true;
-  }
-  // check course-level purchase
+  } 
   if (courseId) {
     if (purchases.some((p) => String(p.course_id) === String(courseId) && String(p.status) === "completed")) return true;
   }
   return false;
 };
-
-/* Main dummy fetch function */
-export const fetchDummy = async (path) => {
-  // simulate tiny latency
+ 
+export const fetchDummy = async (path) => { 
   await new Promise((r) => setTimeout(r, 180));
-
-  // GET current user
+ 
   if (path.includes("/api/auth/me")) {
     return { ok: true, json: async () => dummyResponses.me };
   }
-
-  // GET purchases for user
+ 
   if (path.includes("/api/users/purchases")) {
     return { ok: true, json: async () => dummyResponses.purchases };
   }
-
-  // GET public courses
+ 
   if (path.includes("/api/public/courses")) {
     return { ok: true, json: async () => dummyResponses.courses };
   }
-
-  // GET video access: /api/videos/:id/access
-  if (path.includes("/api/videos/") && path.includes("/access")) {
-    // extract id (works with full url or relative)
+ 
+  if (path.includes("/api/videos/") && path.includes("/access")) { 
     const match = path.match(/\/api\/videos\/([^/]+)\/access/);
     const videoId = match ? match[1] : null;
     if (!videoId) return { ok: false, json: async () => ({ allowed: false }) };
@@ -108,25 +89,20 @@ export const fetchDummy = async (path) => {
       return { ok: false, json: async () => ({ allowed: false, error: "Video not found" }) };
     }
     const { lesson, courseId } = found;
-
-    // If lesson explicitly set as preview, allow
+ 
     if (Number(lesson.is_preview) === 1) {
       return { ok: true, json: async () => ({ allowed: true, video_url: lesson.video_url, video: lesson }) };
     }
 
-    // If there is a completed purchase (video-level or course-level), allow
-    const allowed = hasCompletedPurchaseFor({ videoId, courseId });
+     const allowed = hasCompletedPurchaseFor({ videoId, courseId });
     if (allowed) {
       return { ok: true, json: async () => ({ allowed: true, video_url: lesson.video_url, video: lesson }) };
     }
-
-    // not allowed
+ 
     return { ok: true, json: async () => ({ allowed: false, message: "Purchase required" }) };
   }
 
-  // POST purchase: /api/videos/:id/purchase
-  // (we don't receive method in this simple wrapper, so treat any path with /purchase as a purchase action)
-  if (path.includes("/api/videos/") && path.includes("/purchase")) {
+   if (path.includes("/api/videos/") && path.includes("/purchase")) {
     const match = path.match(/\/api\/videos\/([^/]+)\/purchase/);
     const videoId = match ? match[1] : null;
     if (!videoId) return { ok: false, json: async () => ({ success: false, error: "Invalid video id" }) };
@@ -136,8 +112,7 @@ export const fetchDummy = async (path) => {
       return { ok: false, json: async () => ({ success: false, error: "Video not found" }) };
     }
     const { lesson, courseId } = found;
-
-    // Create a completed purchase (course-level) in-memory
+ 
     const newPurchase = {
       id: Date.now(),
       user_id: dummyResponses.me.id,
@@ -152,16 +127,13 @@ export const fetchDummy = async (path) => {
     };
 
     console.log("Created dummy purchase", newPurchase);
-
-    // push into purchases array (mutates in-memory state)
+ 
     if (!dummyResponses.purchases) dummyResponses.purchases = { purchases: [] };
     dummyResponses.purchases.purchases.unshift(newPurchase);
-
-    // Return success — client will then call /access and get allowed:true
+ 
     return { ok: true, json: async () => ({ success: true, purchaseId: newPurchase.id, purchase: newPurchase }) };
 
   }
-
-  // default: not handled
+ 
   return { ok: false, json: async () => ({}) };
 };

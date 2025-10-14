@@ -84,14 +84,12 @@ export default function StudentCoursePage() {
                     >
                       Open
                     </button>
-                    {/* Quick preview: if you have preview flag in lesson, you could show small icon */}
                   </div>
                 </div>
-
-                {/* When selected, render VideoPlayer */}
+ 
                 {selectedVideo === lesson.id && (
                   <div style={{ marginTop: 12 }}>
-                    {/* videoId mapping: lesson may include video_id or the lesson id itself is used by dummy */}
+                  
                     <VideoPlayer courseId={course.id} videoId={lesson.video_id ?? lesson.id} />
                   </div>
                 )}

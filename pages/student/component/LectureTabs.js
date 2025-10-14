@@ -2,15 +2,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { formatTime } from "./helpers";
 
-/**
- * LectureTabs
- * props:
- *  - lessons: array from API (lessons)
- *  - selectedLecture: currently selected lecture object
- *  - onSelectLecture: optional callback (lecture) => {}
- *  - courseSlug
- *  - watchedMap: object map of watched video ids
- */
+ 
 export default function LectureTabs({
   lessons = [],
   selectedLecture = null,

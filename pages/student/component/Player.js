@@ -4,8 +4,7 @@ import { fetchDummy, USE_DUMMY_API as _USE_DUMMY_API } from "./dummyApi";
 
 const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/$/, "");
 const USE_DUMMY_API = _USE_DUMMY_API;
-
-/* Helper: generic fetch with dummy-mode handling */
+ 
 async function fetchJson(path, opts = {}) {
   const isFull = /^https?:\/\//i.test(path);
   const resolved = isFull ? path : `${API}${path.startsWith("/api") ? path : `/api${path}`}`;
@@ -13,13 +12,11 @@ async function fetchJson(path, opts = {}) {
   const defaultOpts = { credentials: "include" };
   return fetch(resolved, { ...defaultOpts, ...opts });
 }
-
-/* Helper: Clean absolute or relative video URLs */
+ 
 function ensureSingleUploadsPrefix(API_BASE, maybeUrl) {
   if (!maybeUrl) return null;
   let s = String(maybeUrl).trim();
-
-  // If absolute → just clean duplicates
+ 
   if (/^https?:\/\//i.test(s)) {
     try {
       const urlObj = new URL(s);
@@ -29,8 +26,7 @@ function ensureSingleUploadsPrefix(API_BASE, maybeUrl) {
       return s.replace(/\/uploads\/+uploads\/+/g, "/uploads/");
     }
   }
-
-  // Normalize relative path
+ 
   s = s.replace(/^\/+/, "");
   s = s.replace(/^(?:uploads\/)+/i, "uploads/");
   s = s.replace(/^public\/upload\//, "uploads/");
@@ -38,10 +34,7 @@ function ensureSingleUploadsPrefix(API_BASE, maybeUrl) {
   if (!s.startsWith("uploads/")) s = `uploads/${s}`;
   return `${API_BASE.replace(/\/$/, "")}/${s}`;
 }
-
-/* ==============================================
-   PLAYER COMPONENT
-   ============================================== */
+ 
 export default function Player({
   playerType,
   selectedLecture,
@@ -49,8 +42,8 @@ export default function Player({
   isCoursePaid = false,
   previewDurationSeconds = 10,
   onPurchased,
-  onWatched,            // NEW callback from parent
-  watchThreshold = 0.9, // NEW prop (fraction)
+  onWatched,           
+  watchThreshold = 0.9,  
 }) {
   const localHtml5Ref = html5Ref || useRef(null);
   const [previewRemaining, setPreviewRemaining] = useState(previewDurationSeconds);
@@ -123,8 +116,7 @@ export default function Player({
     reportedRef.current = {};
     if (timerRef.current) clearInterval(timerRef.current);
   }, [selectedLecture, previewDurationSeconds]);
-
-  /* --- Preview countdown --- */
+ 
   useEffect(() => {
     if (!selectedLecture || isCoursePaid || Number(selectedLecture.is_preview) === 1) return;
 
@@ -140,8 +132,7 @@ export default function Player({
     video.addEventListener("timeupdate", checkTime);
     return () => video.removeEventListener("timeupdate", checkTime);
   }, [selectedLecture, locked, isCoursePaid, previewDurationSeconds]);
-
-  /* --- Simulated or real purchase --- */
+ 
   const doPurchase = async (videoId) => {
     setPurchasing(true);
     try {
