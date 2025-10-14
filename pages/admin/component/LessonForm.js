@@ -139,7 +139,7 @@ export default function LessonForm({ initialData = null, onClose }) {
         <div className="mt-2">
           <label className="block">Description</label>
           <Editor
-            apiKey="no-api-key"
+            apiKey="q7fog4aktx9u43tadcuxgg7qsbcvfbp6blttpzetba62ejux"
             value={description}
             onEditorChange={(content) => setDescription(content)}
             init={{

@@ -1,53 +1,156 @@
+"use client";
+
 import React, { useEffect, useState, Fragment } from "react";
 import Head from "next/head";
-import LogoutButton from "@/components/ui/logout";
-import RequireAuthClient from '@/components/RequireAuthClient';
+import RequireAuthClient from "@/components/RequireAuthClient";
+import Styles from "./studentStyle";
+import Layout from "@/components/layout/Layout";
+import Banner2 from "@/components/sections/Banner2";
+import Link from "next/link";
 
-const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(
-  /\/$/,
-  ""
-);
+const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/$/, "");
+
+const parseDurationString = (str) => {
+  if (!str) return 0;
+  const parts = String(str).split(":").map((p) => Number(p) || 0);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return Number(parts[0]) || 0;
+};
 
 const StudentProfile = () => {
   const [loading, setLoading] = useState(true);
-  const [purchases, setPurchases] = useState([]);
   const [courses, setCourses] = useState([]);
-  const [error, setError] = useState(null);
+  const [sections, setSections] = useState([]);
   const [me, setMe] = useState(null);
+  const [selectedLecture, setSelectedLecture] = useState(null);
+  const [savedTime, setSavedTime] = useState(0);
+  const [recentVideos, setRecentVideos] = useState([]);
+
+  const formatTime = (seconds = 0) => {
+    const s = Math.floor(Number(seconds) || 0);
+    const hh = Math.floor(s / 3600);
+    const mm = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    if (hh > 0)
+      return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(
+        ss
+      ).padStart(2, "0")}`;
+    return `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+  };
+
+  const loadSaved = (lectureId) => {
+    if (!lectureId) return 0;
+    try {
+      const meta = localStorage.getItem(`resume_meta_${lectureId}`);
+      if (meta) {
+        const parsed = JSON.parse(meta);
+        return parsed.seconds || 0;
+      }
+      return Number(localStorage.getItem(`resume_${lectureId}`) || 0);
+    } catch {
+      return 0;
+    }
+  };
 
   useEffect(() => {
     async function load() {
       setLoading(true);
-      setError(null);
-
       try {
-        // 1. Get logged-in user
-        const meRes = await fetch(`${API}/api/auth/me`, {
-          credentials: "include",
-        });
+        const meRes = await fetch(`${API}/api/auth/me`, { credentials: "include" });
         const meData = await meRes.json();
-        if (meRes.ok) {
-          setMe(meData.user || meData); // adjust shape
-        }
+        if (meRes.ok) setMe(meData.user || meData);
 
-        // 2. Get purchases
-        const pRes = await fetch(`${API}/api/users/purchases`, {
-          credentials: "include",
-        });
-        const pData = await pRes.json();
-        if (pRes.ok) {
-          setPurchases(pData.purchases || []);
-        }
-
-        // 3. Get all courses
         const cRes = await fetch(`${API}/api/public/courses`);
         const cData = await cRes.json();
-        if (cRes.ok) {
-          setCourses(Array.isArray(cData) ? cData : cData.courses || []);
+        const courseList = Array.isArray(cData) ? cData : cData.courses || [];
+        setCourses(courseList);
+
+        try {
+          const rRes = await fetch(`${API}/api/users/recent-videos`, {
+            credentials: "include",
+          });
+          const rData = await rRes.json();
+          if (rRes.ok && Array.isArray(rData.recent)) {
+            const normalized = rData.recent.slice(0, 3).map((rv) => {
+              const thumbRaw = rv.thumbnail || rv.thumb || null;
+              const videoRaw = rv.video_url || rv.video || null;
+              const thumb = thumbRaw
+                ? thumbRaw.startsWith("http")
+                  ? thumbRaw
+                  : `${API}${thumbRaw.startsWith("/") ? "" : "/"}${thumbRaw}`
+                : null;
+              const video_url = videoRaw
+                ? videoRaw.startsWith("http")
+                  ? videoRaw
+                  : `${API}${videoRaw.startsWith("/") ? "" : "/"}${videoRaw}`
+                : null;
+              return { ...rv, thumbnail: thumb, video_url };
+            });
+            setRecentVideos(normalized);
+          } else {
+            setRecentVideos([]);
+          }
+        } catch (e) {
+          console.warn("Could not load recent videos:", e);
+          setRecentVideos([]);
+        }
+
+        let candidateCourse = courseList[0];
+        if (candidateCourse) {
+          const normalizeLecture = (l, idx) => {
+            const durationSeconds = l.durationSeconds
+              ? Number(l.durationSeconds)
+              : l.duration
+              ? parseDurationString(l.duration)
+              : l.length
+              ? parseDurationString(l.length)
+              : 0;
+            return {
+              id: l.id ?? `lec-${idx}`,
+              title: l.title ?? l.name ?? `Lecture ${idx + 1}`,
+              duration: l.duration ?? l.length ?? null,
+              durationSeconds,
+              video_url:
+                l.video_url ||
+                l.video ||
+                (l.vimeo_id
+                  ? `https://player.vimeo.com/video/${l.vimeo_id}?title=0&byline=0&portrait=0`
+                  : null) ||
+                (l.youtube_id ? `https://www.youtube.com/embed/${l.youtube_id}` : null) ||
+                null,
+              thumbnail: l.thumbnail || l.thumb || null,
+            };
+          };
+
+          const rawSections =
+            candidateCourse.sections ||
+            candidateCourse.chapters ||
+            candidateCourse.modules ||
+            candidateCourse.curriculum ||
+            [];
+
+          const extractedSections = rawSections
+            .map((sec, sIdx) => {
+              const rawLectures =
+                sec.lessons || sec.lectures || sec.items || sec.content || [];
+              const lectures = Array.isArray(rawLectures)
+                ? rawLectures
+                    .map((l, i) => normalizeLecture(l, `${sIdx}-${i}`))
+                    .filter((x) => x.video_url)
+                : [];
+              return {
+                id: sec.id ?? `sec-${sIdx}`,
+                title: sec.title ?? sec.name ?? `Section ${sIdx + 1}`,
+                lectures,
+              };
+            })
+            .filter((sec) => sec.lectures.length);
+
+          setSections(extractedSections);
         }
       } catch (err) {
         console.error("Profile load error:", err);
-        setError("Failed to load profile");
       } finally {
         setLoading(false);
       }
@@ -55,176 +158,138 @@ const StudentProfile = () => {
     load();
   }, []);
 
-  function fullUrl(path) {
-    if (!path) return null;
-    return path.startsWith("http") ? path : `${API}${path}`;
-  }
-
-  // Join purchases to course details
-  const purchasedCourses = purchases
-    .map((p) => {
-      const courseId = p.course_id ?? p.courseId ?? p.course?.id;
-      let course = courses.find((c) => String(c.id) === String(courseId));
-      if (!course && p.course) course = p.course;
-      return course ? { ...course, purchase: p } : null;
-    })
-    .filter(Boolean);
+  const onSelectLecture = (lecture, seconds) => {
+    if (!lecture) return;
+    setSelectedLecture(lecture);
+    setSavedTime(seconds);
+    setTimeout(() => {
+      const video = document.querySelector("video");
+      if (video && seconds > 0) {
+        video.currentTime = seconds;
+      }
+    }, 800);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
-    <RequireAuthClient> 
-    <Fragment>
-      <Head>
-        <title>Student Profile</title>
-        <style>{`
-          .profile-img {
-            width: 150px;
-            height: 150px;
-            object-fit: cover;
-            border-radius: 50%;
-            border: 4px solid #fff;
-            box-shadow: 0 0 10px rgba(0,0,0,0.2);
-          }
-          .jumbotron {
-            background-color: #f8f9fa;
-          }
-        `}</style>
-      </Head>
+    <RequireAuthClient>
+      <Fragment>
+        <Head>
+          <title>Student Profile</title>
+          <style>{`
+            .profile-img { width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid #fff;box-shadow:0 0 10px rgba(0,0,0,0.2); }
+          `}</style>
+        </Head>
 
-      {/* Header/Navbar */}
-      <nav className="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
-        <a className="navbar-brand" href="#">
-          {/* <img
-            src="https://via.placeholder.com/40"
-            width="30"
-            height="30"
-            className="d-inline-block align-top rounded-circle"
-            alt="Profile Picture"
-          /> */}
-          {me?.name || "Student"}
-        </a>
-        <LogoutButton />
-      </nav>
+        <Styles>
+          <Layout headerStyle={4} footerStyle={1}>
+            <Banner2 />
+            
+            <div className="container py-4" style={{ marginTop: "30px" }}>
+              <h3 className="mb-3">Let's start learning</h3>
 
-      <div className="container py-4" style={{ marginTop: "60px" }}> 
-      
-
-       
-          <>
-            <div className=" text-center" style={{ marginTop: "56px" }}>
-              {/* <img
-                src="https://via.placeholder.com/150"
-                className="profile-img mb-3"
-                alt="Profile Picture"
-              /> */}
-              <h1 className="display-4">
-                Welcome, {me?.name || "Student"}!
-              </h1>
-              <p className="lead">
-                Here you can find all your purchased courses and video content.
-                Keep up the great work! ✨
-              </p>
-            </div>
-
-              {loading && <div>Loading purchases…</div>}
-        {error && <div className="text-danger">{error}</div>}
-
-        {!loading && purchases.length === 0 && (
-          <div className="text-center py-5">No purchases found. Once you buy a course it will appear here.</div>
-        )}
-         {!loading && purchasedCourses.length > 0 && (
-          <div> 
-            {/* Courses Section */}
-            <div className="container py-5" id="courses">
-              <h2 className="text-center mb-4">My Courses</h2>
-              <div className="row">
-                {purchasedCourses.map((course) => (
-                  <div className="col-md-4 mb-4" key={course.id}>
-                    <div className="card h-100">
-                      <img
-                        src={
-                          course.thumbnail
-                            ? fullUrl(course.thumbnail)
-                            : "https://via.placeholder.com/400x200"
-                        }
-                        className="card-img-top"
-                        alt={course.title}
-                      />
-                      <div className="card-body">
-                        <h5 className="card-title">{course.title}</h5>
-                        <p className="card-text">
-                          {course.short_description ||
-                            "No description available."}
-                        </p>
-                        <a
-                          href={`/course/${course.slug}`}
-                          className="btn btn-primary"
-                        >
-                          Continue Course
-                        </a>
-                      </div>
-                      <div className="card-footer">
-                        <small className="text-muted">
-                          Duration: {course.duration || "—"} | Price: ₹
-                          {course.price || "0.00"}
-                        </small>
-                      </div>
+              {recentVideos.length > 0 ? (
+                <div className="row g-3">
+                  {recentVideos.map((vid) => (
+                   
+ 
+            <div className="col-md-4 col-sm-12" key={vid.video_id}>
+                <div className="course-card">
+                    <div className="row g-0 course-card-content-wrapper">
+                       <div className="col-5 video-section"> 
+                        <img
+                              src={vid.thumbnail || "https://educationworld.in/wp-content/uploads/2020/08/Shoolini-University-SM.jpg"}
+                              alt={vid.video_title}
+                              className="img-fluid w-100"
+                              style={{
+                                objectFit: "cover",
+                                height: "100%",
+                                transition: "transform 0.3s ease",
+                              }}
+                              onMouseOver={(e) =>
+                                (e.currentTarget.style.transform = "scale(1.05)")
+                              }
+                              onMouseOut={(e) =>
+                                (e.currentTarget.style.transform = "scale(1)")
+                              }
+                            />
+                            <div className="play-button">
+                              <Link
+                            href={`/student/courses?course=${vid.course_id}&video=${vid.video_id}`}
+                            className="d-block"
+                          >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" className="bi bi-play-fill" viewBox="0 0 16 16">
+                                    <path d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393z"/>
+                                </svg>
+                                </Link>
+                            </div>
+                        </div>
+                        <div className="col-7 text-section"> <h5>{vid.video_title}</h5>
+                            <p className="lecture-title">{vid.course_title}</p>
+                            <div className="lecture-info">
+                                  <Link
+                            href={`/student/courses?course=${vid.course_id}&video=${vid.video_id}`}
+                            className="text-primary fw-semibold small"
+                          >
+                            Continue Learning →
+                          </Link>
+                            </div>
+                        </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                    <div className="progress-bar-container">
+                        <div className="progress-bar-custom"></div>
+                    </div>
+                </div>
+            </div> 
+
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted">No recently watched videos yet.</p>
+              )}
             </div>
 
-            <hr />
-
-            {/* Videos Section */}
-            <div className="container py-5" id="videos">
-              <h2 className="text-center mb-4">Purchased Videos</h2>
-              <div className="row">
-                {purchasedCourses.map((course) =>
-                  course.videos && course.videos.length > 0 ? (
-                    course.videos.map((video) => (
-                      <div className="col-md-4 mb-4" key={video.id}>
-                        <div className="card h-100">
-                          {/* <img
+            <div className="container py-4">
+              <h3 className="mb-3">Courses Recommended for you</h3>
+              {courses.length > 0 ? (
+                <div className="row g-3">
+                  {courses.slice(0, 3).map((course) => (
+                    <div className="col-md-4" key={course.id}>
+                      <div className="card border-0 shadow-sm h-100">
+                        <div className="ratio ratio-16x9">
+                         <Link href={`/courses/${course.slug || course.id}`}> <img
                             src={
-                              video.thumbnail
-                                ? fullUrl(video.thumbnail)
-                                : "https://via.placeholder.com/400x200"
+                              course.thumbnail
+                                ? `${API}${course.thumbnail}`
+                                : "/assets/img/default-course.jpg"
                             }
                             className="card-img-top"
-                            alt={video.title}
-                          /> */}
-                          <div className="card-body">
-                            <h5 className="card-title">{video.title}</h5>
-                            <p className="card-text">
-                              {video.description || ""}
-                            </p>
-                            <a
-                              href={fullUrl(video.url)}
-                              className="btn btn-info"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Watch Video
-                            </a>
-                          </div>
+                            alt={course.title}
+                          /> </Link> 
+                        </div>
+                        <div className="card-body">
+                          <h6 className="fw-bold mb-1"><Link href={`/courses/${course.slug || course.id}`}>{course.title}</Link></h6>
+                          <p className="text-muted small mb-2">
+                            {course.short_description}
+                          </p>
+                         
+                          <div class="courses__item-bottom"><div class="author"><h5 class="price">₹{course.price}</h5></div><h5 class="price"><p class="m-0"><strong>Launch fee:</strong> ₹{course.launch_fee}</p></h5></div>
                         </div>
                       </div>
-                    ))
-                  ) : null
-                )}
-              </div>
-            </div>
-            </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted">No courses found.</p>
               )}
-          </>
-      
-      </div>
+            </div>
+          </Layout>
 
-      <footer className="bg-light text-center py-3">
-        <p>&copy; 2025 Shooliniskill.com. All rights reserved.</p>
-      </footer>
-    </Fragment>
+          <footer className="bg-light text-center py-3">
+            <p>&copy; 2025 Shooliniskill.com. All rights reserved.</p>
+          </footer>
+        </Styles>
+      </Fragment>
     </RequireAuthClient>
   );
 };

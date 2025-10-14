@@ -3,7 +3,7 @@ import Link from "next/link"
 export default function Banner2() {
     return (
         <>
-            <section className="banner-area-two banner-bg-two" data-background="/assets/img/banner/banner_bg02.jpg">
+            <section className="banner-area-two banner-bg-two" data-background="../assets/img/banner/banner_bg02.jpg">
                 <div className="container">
                     <div className="row align-items-center">
                         <div className="col-lg-6">
@@ -12,10 +12,10 @@ export default function Banner2() {
                                 <h3 className="title tg-svg">Explore Your <span className="position-relative"><span className="svg-icon" id="svg-2" data-svg-icon="assets/img/icons/title_shape.svg" />Skills</span>
                                     With Varieties of Courses</h3>
                                 <div className="banner__search-form">
-                                    <form action="#">
+                                    {/* <form action="#">
                                         <input type="text" placeholder="Search For Course . . ." />
                                         <button><i className="flaticon-searching fa-flip-horizontal" /></button>
-                                    </form>
+                                    </form> */}
                                     <p><Link href="/courses">You can access 7,900+ different courses</Link></p>
                                 </div>
                             </div>

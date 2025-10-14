@@ -2719,7 +2719,7 @@ textarea {
 }
 
 .banner-bg-two {
-    padding: 100px 0 120px;
+    padding: 40px 0 60px;
     background-position: center;
     background-size: cover;
     position: relative;
@@ -11992,3 +11992,16 @@ a {
         display: none;
     }
 }
+
+
+section.banner-area-two.banner-bg-two {
+    background: url(/assets/img/banner/banner_bg02.JPG);
+}
+.userHeader .tgmenu__navbar-wrap ul li a
+{
+    padding: 16px 10px;
+}
+
+
+
+
